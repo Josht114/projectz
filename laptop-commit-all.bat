@@ -1,6 +1,6 @@
 @echo off
 rem Commit every change in every project in this folder and push it to GitHub, with a colourful report.
-rem Asks for a commit message (blank uses a default), or take one as an argument:  commit-all.bat "Tidy up"
+rem Asks for a commit message (blank uses a default), or take one as an argument:  laptop-commit-all.bat "Tidy up"
 cd /d "%~dp0"
 setlocal
 

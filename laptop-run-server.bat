@@ -1,6 +1,6 @@
 @echo off
-rem Run one project's server:  run-server.bat Jplanner | GrappleWiki | Sarivalto
-rem update-all.bat restarts it with the latest code by leaving a flag file and stopping the server;
+rem Run one project's server:  laptop-run-server.bat Jplanner | GrappleWiki | Sarivalto
+rem laptop-update-all.bat restarts it with the latest code by leaving a flag file and stopping the server;
 rem this loop then starts it again in the same tab. Ctrl+C stops it for good.
 setlocal
 for /f %%a in ('echo prompt $E ^| cmd') do set "ESC=%%a"

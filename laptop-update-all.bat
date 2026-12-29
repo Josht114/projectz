@@ -2,7 +2,7 @@
 rem Pull the latest changes from GitHub for every project in this folder, with a colourful summary,
 rem then restart any running server whose own server code changed. Page, data and front-end changes
 rem don't need a restart: the servers read those from disk on every request, so just refresh the page.
-rem start-all.bat runs this with --pull-only and then starts the servers itself.
+rem laptop-start-all.bat runs this with --pull-only and then starts the servers itself.
 cd /d "%~dp0"
 setlocal
 set "HERE=%~dp0"
@@ -128,7 +128,7 @@ if not defined PID (
   exit /b
 )
 
-rem Stop it and leave a flag: run-server.bat sees the flag and starts it again in its tab
+rem Stop it and leave a flag: laptop-run-server.bat sees the flag and starts it again in its tab
 set "FLAG=%TEMP%\projects-restart-%SN%.flag"
 type nul > "%FLAG%"
 taskkill /PID %PID% /F >nul 2>nul
@@ -138,10 +138,10 @@ ping -n 2 127.0.0.1 >nul
 if not exist "%FLAG%" goto restarted
 set /a TRIES+=1
 if %TRIES% lss 4 goto waitflag
-rem Nobody picked the flag up (the server wasn't started by run-server.bat): start it in a new tab
+rem Nobody picked the flag up (the server wasn't started by laptop-run-server.bat): start it in a new tab
 del "%FLAG%" >nul 2>nul
 where wt.exe >nul 2>nul
-if errorlevel 1 (start "%SN% server" cmd /k "%HERE%run-server.bat" %SN%) else (wt -w servers nt --title "%SN%" --suppressApplicationTitle -d "%HERE%." cmd /k "%HERE%run-server.bat" %SN%)
+if errorlevel 1 (start "%SN% server" cmd /k "%HERE%laptop-run-server.bat" %SN%) else (wt -w servers nt --title "%SN%" --suppressApplicationTitle -d "%HERE%." cmd /k "%HERE%laptop-run-server.bat" %SN%)
 :restarted
 echo     %BLU%%PAD%%R% %YEL%%BOLD%RESTARTED%R%  %YEL%server code changed:%R%
 for /f "delims=" %%f in ('git -C "%SD%" diff --name-only %O% %N% -- %SFILES%') do echo       %DIM%%%f%R%
