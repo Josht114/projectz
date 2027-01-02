@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>My Projects</title>
 <style>
-  :root { --bg:#f6f7f9; --card:#fff; --text:#1d2129; --muted:#6b7280; --border:#e3e6ea; --up:#16a34a; --down:#dc2626; --none:#9ca3af; --link:#2563eb; }
+  :root { --bg:#f6f7f9; --card:#fff; --text:#1d2129; --muted:#6b7280; --border:#e3e6ea; --up:#16a34a; --down:#dc2626; --none:#9ca3af; --link:#2563eb; --warn:#9a5b00; --warnbg:#fdf0d5; }
   @media (prefers-color-scheme: dark) {
-    :root { --bg:#14161a; --card:#1d2026; --text:#e8eaed; --muted:#9aa0a6; --border:#2c3038; --link:#7aa7ff; }
+    :root { --bg:#14161a; --card:#1d2026; --text:#e8eaed; --muted:#9aa0a6; --border:#2c3038; --link:#7aa7ff; --warn:#ffc861; --warnbg:#3d2f12; }
   }
   * { box-sizing: border-box; }
   body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 system-ui, sans-serif; }
@@ -27,6 +27,10 @@
   .name a { color:var(--link); text-decoration:none; }
   .name a:hover { text-decoration:underline; }
   .desc { color:var(--muted); font-size:13px; }
+  .changes { color:var(--warn); background:var(--warnbg); font-size:12px; font-weight:600; padding:2px 8px; border-radius:99px; white-space:nowrap; }
+  #git { margin:0 0 16px; font-size:14px; color:var(--muted); }
+  #git.dirty { color:var(--warn); background:var(--warnbg); padding:10px 14px; border-radius:10px; }
+  [hidden] { display:none !important; }
   .gh { font-size:13px; color:var(--link); text-decoration:none; white-space:nowrap; }
   .gh:hover { text-decoration:underline; }
   .status { min-width:76px; text-align:right; font-size:13px; color:var(--muted); white-space:nowrap; }
@@ -38,6 +42,7 @@
 <main>
   <h1>My Projects</h1>
   <p class="sub">Run update-and-run.bat to start the servers. Status refreshes every 5 seconds. <span id="checked"></span></p>
+  <p id="git" role="status"></p>
   <label class="toggle"><input type="checkbox" id="hideServerless"> Hide projects without a server</label>
   <ul id="list"></ul>
 </main>
@@ -83,10 +88,11 @@
     li.innerHTML = `<span class="dot"></span>
       <div class="info"><div class="name"><a href="${p.url}" target="_blank" rel="noopener">${p.name}</a></div>
       <div class="desc">${p.desc}${p.server ? " · " + p.url.replace("http://", "") : ""}</div></div>
+      <span class="changes" hidden></span>
       ${p.repo ? `<a class="gh" href="${GITHUB}${p.repo}" target="_blank" rel="noopener" aria-label="${p.name} on GitHub">GitHub</a>` : ""}
       <span class="status">${p.server ? "checking…" : "no server"}</span>`;
     list.appendChild(li);
-    return { p, li, status: li.querySelector(".status") };
+    return { p, li, status: li.querySelector(".status"), changes: li.querySelector(".changes") };
   });
 
   // Remember the toggle in this browser (storage can be unavailable, so ignore errors).
@@ -98,6 +104,36 @@
     try { localStorage.setItem("hideServerless", toggle.checked ? "1" : "0"); } catch {}
   });
   applyToggle();
+
+  // Uncommitted changes: update-and-run.bat keeps projects-status.js up to date; load it afresh each time.
+  const git = document.getElementById("git");
+  function showChanges() {
+    const s = window.projectStatus;
+    git.className = "";
+    if (!s) { git.textContent = "Run update-and-run.bat to see which projects have uncommitted changes."; return; }
+    const dirty = [];
+    for (const r of rows) {
+      const n = s.changes[r.p.name] || 0;
+      r.changes.hidden = !n;
+      r.changes.textContent = n + " uncommitted";
+      r.changes.title = n + (n === 1 ? " file" : " files") + " changed but not committed";
+      if (n) dirty.push(r.p.name);
+    }
+    const when = new Date(s.time);
+    const old = Date.now() - when > 2 * 60 * 1000;
+    const day = when.toDateString() === new Date().toDateString() ? "" : when.toLocaleDateString() + " ";
+    git.textContent = (dirty.length ? "Uncommitted changes in " + dirty.join(", ") + "." : "No uncommitted changes.")
+      + (old ? " Last checked " + day + when.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + ", so this may be out of date. Run update-and-run.bat to refresh it." : "");
+    git.className = dirty.length ? "dirty" : "";
+  }
+  function loadChanges() {
+    const tag = document.createElement("script");
+    tag.src = "projects-status.js?" + Date.now();
+    tag.onload = tag.onerror = () => { tag.remove(); showChanges(); };
+    document.head.append(tag);
+  }
+  loadChanges();
+  setInterval(loadChanges, 5000);
 
   async function isUp(url) {
     try {

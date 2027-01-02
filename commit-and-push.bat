@@ -63,6 +63,8 @@ echo   %YELLOW%%COMMITTED% committed%R%  %CYAN%%PUSHED% pushed%R%  %GREEN%%CLEAN
 if defined LOCALONLY echo   %YELLOW%Saved on this machine only, not linked to GitHub:%LOCALONLY%%R%
 if defined FAILED echo   %RED%Needs a look:%FAILED%%R%
 echo.
+rem Refresh the uncommitted changes shown on the projects page (the check lives in update-and-run.bat).
+if exist update-and-run.bat powershell -NoProfile -Command "$watch = $false; $t = [IO.File]::ReadAllText((Join-Path $PWD 'update-and-run.bat')); iex $t.Substring($t.LastIndexOf('#STATUS#'))"
 del "%MSGFILE%" "%GITLOG%" "%LIST%" >nul 2>&1
 pause
 exit /b 0

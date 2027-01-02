@@ -84,7 +84,12 @@ if %NEWSRV% gtr 0 (
 )
 for /f "usebackq tokens=1-3 delims=|" %%A in ("%RESULTS%") do call :check "%%A" "%%B" "%%C"
 
-rem ---- 3. Summary ----
+rem ---- 3. Uncommitted changes, for the projects page ----
+rem Check once now, then keep checking from a tab. Exit code 7 means a tab is already doing that.
+powershell -NoProfile -Command "$watch = $false; $t = [IO.File]::ReadAllText((Join-Path $env:TEMP 'update-and-run.running.bat')); iex $t.Substring($t.LastIndexOf('#STATUS#'))"
+if not %errorlevel%==7 call :watchtab
+
+rem ---- 4. Summary ----
 echo.
 echo  %DIM%%G0%qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq%G1%%R%
 set "SEP=  %DIM%%MID%%R%  "
@@ -294,6 +299,19 @@ if defined USEWT (
 >>"%RESULTS%" echo %NAME%^|%PORT%^|started in a new tab
 exit /b 0
 
+rem Open the tab that keeps projects-status.js up to date.
+:watchtab
+set "WATCH=%TEMP%\projects-watch.bat"
+> "%WATCH%" echo @powershell -NoProfile -Command "$watch = $true; $t = [IO.File]::ReadAllText((Join-Path $env:TEMP 'update-and-run.running.bat')); iex $t.Substring($t.LastIndexOf('#STATUS#'))"
+if defined USEWT (
+  wt -w projects new-tab --title "Git status" --suppressApplicationTitle --tabColor "#e8a200" -d "%ROOT%." cmd /k "%WATCH%"
+  ping -n 2 127.0.0.1 >nul
+  wt -w projects focus-tab -t 0
+) else (
+  start "Git status" /min /d "%ROOT%." cmd /k "%WATCH%"
+)
+exit /b 0
+
 rem Final server row:  name  port  note
 :check
 set "CN=%~1                    "
@@ -306,3 +324,47 @@ if errorlevel 1 (
 set /a RUNNING+=1
 echo   %GREEN%%DOT%%R%  %BOLD%!CN:~0,20!%R% %CYAN%!CU:~0,24!%R% %GREEN%running%R% %DIM%%MID%%DIM% %~3%R%
 exit /b 0
+
+rem =====================================================================
+rem Everything below is PowerShell, never reached by cmd. It writes projects-status.js, which
+rem projects.html reads to show uncommitted changes. commit-and-push.bat uses it too.
+#STATUS#
+$out = Join-Path $PWD 'projects-status.js'
+$mutexName = 'Local\projects-status-watch'
+function Write-ProjectStatus {
+  $html = [IO.File]::ReadAllText((Join-Path $PWD 'projects.html'))
+  $list = [regex]::Match($html, '(?s)id=.project-data.>(.*?)</script>').Groups[1].Value | ConvertFrom-Json
+  $changes = @{}
+  foreach ($p in $list) {
+    $dir = $p.folders | Where-Object { Test-Path (Join-Path $_ '.git') } | Select-Object -First 1
+    if (-not $dir) { continue }
+    # no-optional-locks: never get in the way of git commands you run yourself
+    $lines = @(git --no-optional-locks -C $dir status --porcelain --untracked-files=all 2>$null)
+    if ($LASTEXITCODE -eq 0) { $changes[$p.name] = $lines.Count }
+  }
+  $data = @{ time = [DateTimeOffset]::Now.ToUnixTimeMilliseconds(); changes = $changes }
+  [IO.File]::WriteAllText("$out.tmp", 'window.projectStatus = ' + ($data | ConvertTo-Json -Compress) + ';')
+  Move-Item "$out.tmp" $out -Force
+  $changes
+}
+if (-not $watch) {
+  try { $null = Write-ProjectStatus } catch { Write-Host "  Could not check for uncommitted changes: $_" }
+  $m = $null
+  if ([Threading.Mutex]::TryOpenExisting($mutexName, [ref]$m)) { exit 7 }
+  exit 0
+}
+$first = $false
+$mutex = New-Object Threading.Mutex($true, $mutexName, [ref]$first)
+if (-not $first) { 'Another tab is already checking.'; exit 0 }
+'Checking every project for uncommitted changes, for the projects page.'
+'Close this tab to stop.'
+$last = $null
+while ($true) {
+  try {
+    $c = Write-ProjectStatus
+    $now = (($c.Keys | Sort-Object | Where-Object { $c[$_] } | ForEach-Object { "$_ ($($c[$_]))" }) -join ', ')
+    if (-not $now) { $now = 'everything is committed' }
+    if ($now -ne $last) { (Get-Date -Format 'HH:mm') + '  ' + $now; $last = $now }
+  } catch { "Check failed: $_" }
+  Start-Sleep -Seconds 15
+}
