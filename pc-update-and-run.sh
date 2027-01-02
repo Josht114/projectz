@@ -36,13 +36,15 @@ trap cleanup INT TERM
 # ---------- 1. Pull ----------
 echo "=== Pulling latest changes ==="
 # Repos are either a project folder itself or one level down (e.g. Dicez/DiceGameProject).
-for dir in "$ROOT"/*/ "$ROOT"/*/*/; do
+# $ROOT itself is the projectz repo (the pc- and laptop- setup files).
+for dir in "$ROOT"/ "$ROOT"/*/ "$ROOT"/*/*/; do
   dir="${dir%/}"
   [ -d "$dir/.git" ] || continue
   case "$dir" in "$ROOT/backup"|"$ROOT/backup/"*) continue ;; esac
   # skip a nested repo whose parent folder is already a repo
   [ "$(dirname "$dir")" != "$ROOT" ] && [ -d "$(dirname "$dir")/.git" ] && continue
   name="${dir#$ROOT/}"
+  [ "$dir" = "$ROOT" ] && name="projectz"
 
   printf '\n-- %s (%s)\n' "$name" "$(git -C "$dir" rev-parse --abbrev-ref HEAD)"
 

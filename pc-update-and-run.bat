@@ -6,15 +6,26 @@ rem   - the first tab ("Projects") shows a summary of what happened
 rem   - each server gets its own tab; close a tab to stop that server
 rem Servers that are already running (port in use) are left alone.
 setlocal EnableExtensions EnableDelayedExpansion
-cd /d "%~dp0"
 
 rem ---- Re-open inside Windows Terminal as the first tab ----
+rem This runs from a temporary copy, because pulling projectz can replace this very
+rem file and cmd breaks if a batch file changes while it runs. An update to this
+rem script therefore takes effect the next time it is started.
 set "USEWT="
 where wt >nul 2>&1 && set "USEWT=1"
-if defined USEWT if /i not "%~1"=="--tab" (
-  wt -w projects new-tab --title "Projects" --suppressApplicationTitle --tabColor "#6741d9" -d "%~dp0." cmd /k "%~f0" --tab
-  exit /b 0
+set "RUNCOPY=%TEMP%\pc-update-and-run.running.bat"
+if /i not "%~1"=="--tab" (
+  cd /d "%~dp0"
+  copy /y "%~f0" "%RUNCOPY%" >nul || (echo Could not write to %TEMP% & pause & exit /b 1)
+  if defined USEWT (
+    wt -w projects new-tab --title "Projects" --suppressApplicationTitle --tabColor "#6741d9" -d "%~dp0." cmd /k "%RUNCOPY%" --tab
+    exit /b 0
+  )
+  "%RUNCOPY%" --tab
 )
+rem From here on the current folder is the projects folder.
+set "ROOT=%CD%"
+if not "%ROOT:~-1%"=="\" set "ROOT=%ROOT%\"
 
 rem ---- Colours (Windows Terminal understands ANSI codes) ----
 for /f %%E in ('echo prompt $E^| cmd') do set "ESC=%%E"
@@ -48,6 +59,8 @@ rem ---- 1. Pull every git repo (a project folder, or one level down) ----
 echo.
 echo  %MAG%%DOT%%R% %BOLD%Pulling from GitHub%R%
 echo.
+rem This folder itself is the projectz repo (the pc- and laptop- setup files).
+if exist ".git" call :pull "."
 for /d %%D in (*) do if /i not "%%D"=="backup" (
   if exist "%%D\.git" (
     call :pull "%%D"
@@ -90,7 +103,7 @@ echo.
 echo   %DIM%Each server has its own tab - close a tab to stop that server.%R%
 echo   %DIM%Done for the day? Run%R% pc-commit-and-push.bat %DIM%to save everything to GitHub.%R%
 echo.
-start "" "%~dp0pc-projects.html"
+start "" "%ROOT%pc-projects.html"
 del "%SRVLIST%" "%PULLLOG%" >nul 2>&1
 if not defined USEWT pause
 exit /b 0
@@ -100,11 +113,13 @@ rem =====================================================================
 :pull
 set /a REPOS+=1
 set "REPO=%~1"
+set "LABEL=%REPO%"
+if "%REPO%"=="." set "LABEL=projectz"
 set "BR=?"
 for /f "delims=" %%B in ('git -C "%REPO%" rev-parse --abbrev-ref HEAD 2^>nul') do set "BR=%%B"
 git -C "%REPO%" rev-parse --abbrev-ref @{u} >nul 2>&1
 if errorlevel 1 (
-  call :row "%REPO%" "!BR!" "%DIM%" "no GitHub remote - skipped"
+  call :row "%LABEL%" "!BR!" "%DIM%" "no GitHub remote - skipped"
   exit /b 0
 )
 for /f %%H in ('git -C "%REPO%" rev-parse HEAD') do set "BEFORE=%%H"
@@ -117,7 +132,7 @@ if defined DIRTY (
 )
 if errorlevel 1 (
   set /a FAILED+=1
-  call :row "%REPO%" "!BR!" "%RED%" "pull failed - fix this one by hand"
+  call :row "%LABEL%" "!BR!" "%RED%" "pull failed - fix this one by hand"
   for /f "usebackq delims=" %%L in ("%PULLLOG%") do echo          %DIM%%%L%R%
   exit /b 0
 )
@@ -128,11 +143,11 @@ if defined DIRTY (
   set "NOTE=  %YELLOW%%MID% local changes kept%R%"
 )
 if "!BEFORE!"=="!AFTER!" (
-  call :row "%REPO%" "!BR!" "%GREEN%" "up to date!NOTE!"
+  call :row "%LABEL%" "!BR!" "%GREEN%" "up to date!NOTE!"
 ) else (
   set /a UPDATED+=1
   for /f %%N in ('git -C "%REPO%" rev-list --count !BEFORE!..!AFTER!') do set "CNT=%%N"
-  call :row "%REPO%" "!BR!" "%CYAN%" "+!CNT! new commit(s)!NOTE!"
+  call :row "%LABEL%" "!BR!" "%CYAN%" "+!CNT! new commit(s)!NOTE!"
 )
 exit /b 0
 
@@ -168,11 +183,11 @@ if not errorlevel 1 (
 set /a NEWSRV+=1
 echo   %DIM% > opening a tab for %R%%NAME%%DIM%:  %CMD%%R%
 if defined USEWT (
-  wt -w projects new-tab --title "%NAME% :%PORT%" --suppressApplicationTitle --tabColor "#2f9e44" -d "%~dp0%FOLDER%" cmd /k %CMD%
+  wt -w projects new-tab --title "%NAME% :%PORT%" --suppressApplicationTitle --tabColor "#2f9e44" -d "%ROOT%%FOLDER%" cmd /k %CMD%
   rem a moment between tabs so they open in order
   ping -n 2 127.0.0.1 >nul
 ) else (
-  start "%NAME% (port %PORT%)" /d "%~dp0%FOLDER%" cmd /k %CMD%
+  start "%NAME% (port %PORT%)" /d "%ROOT%%FOLDER%" cmd /k %CMD%
 )
 >>"%SRVLIST%" echo %NAME%^|%PORT%^|new
 exit /b 0

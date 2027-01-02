@@ -4,13 +4,23 @@ rem Checks every git repo in this folder (and one level down, e.g. Dicez\DiceGam
 rem skipping the backup folder. Files in each project's .gitignore are left out.
 rem Stop the servers first so saves are written and nothing changes mid-commit.
 setlocal
-cd /d "%~dp0"
+
+rem Run from a temporary copy: syncing projectz can replace this very file,
+rem and cmd breaks if a batch file changes while it runs.
+set "RUNCOPY=%TEMP%\pc-commit-and-push.running.bat"
+if /i not "%~1"=="--run" (
+  cd /d "%~dp0"
+  copy /y "%~f0" "%RUNCOPY%" >nul || (echo Could not write to %TEMP% & pause & exit /b 1)
+  "%RUNCOPY%" --run
+)
 
 set "MSG="
 set /p "MSG=Commit message (Enter for default): "
 if not defined MSG set "MSG=Changes from %COMPUTERNAME%, %date% %time:~0,5%"
 
 set "FAILED="
+rem This folder itself is the projectz repo (the pc- and laptop- setup files).
+if exist ".git" call :sync "."
 for /d %%D in (*) do if /i not "%%D"=="backup" (
   if exist "%%D\.git" (
     call :sync "%%D"
@@ -31,14 +41,21 @@ exit /b 0
 
 :sync
 set "REPO=%~1"
+set "LABEL=%REPO%"
+set "ADDONLY="
+rem In projectz only ever add the setup files, never the project folders around them.
+if "%REPO%"=="." (
+  set "LABEL=projectz"
+  set ADDONLY=-- "pc-*" "laptop-*"
+)
 echo.
-echo -- %REPO%
+echo -- %LABEL%
 
-git -C "%REPO%" add -A || (set "FAILED=%FAILED% %REPO%" & exit /b 0)
+git -C "%REPO%" add -A %ADDONLY% || (set "FAILED=%FAILED% %LABEL%" & exit /b 0)
 git -C "%REPO%" diff --cached --quiet
 if errorlevel 1 (
   git -C "%REPO%" status --short
-  git -C "%REPO%" commit -q -m "%MSG%" || (set "FAILED=%FAILED% %REPO%" & exit /b 0)
+  git -C "%REPO%" commit -q -m "%MSG%" || (set "FAILED=%FAILED% %LABEL%" & exit /b 0)
   echo    committed
 ) else (
   echo    nothing new to commit
@@ -57,7 +74,7 @@ if "%AHEAD%"=="0" (
   echo    already up to date on GitHub
   exit /b 0
 )
-git -C "%REPO%" pull -q --rebase || (echo    ! pull failed - fix this one by hand & set "FAILED=%FAILED% %REPO%" & exit /b 0)
-git -C "%REPO%" push -q || (echo    ! push failed & set "FAILED=%FAILED% %REPO%" & exit /b 0)
+git -C "%REPO%" pull -q --rebase || (echo    ! pull failed - fix this one by hand & set "FAILED=%FAILED% %LABEL%" & exit /b 0)
+git -C "%REPO%" push -q || (echo    ! push failed & set "FAILED=%FAILED% %LABEL%" & exit /b 0)
 echo    pushed %AHEAD% commit(s)
 exit /b 0
