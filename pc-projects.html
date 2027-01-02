@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Projects</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --text:#1d2129; --muted:#6b7280; --border:#e3e6ea; --up:#16a34a; --down:#dc2626; --none:#9ca3af; --link:#2563eb; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#14161a; --card:#1d2026; --text:#e8eaed; --muted:#9aa0a6; --border:#2c3038; --link:#7aa7ff; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 system-ui, sans-serif; }
+  main { max-width:640px; margin:0 auto; padding:32px 16px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  .sub { color:var(--muted); margin:0 0 20px; font-size:13px; }
+  .toggle { display:inline-flex; align-items:center; gap:8px; margin:0 0 16px; font-size:14px; cursor:pointer; }
+  .toggle input { width:16px; height:16px; margin:0; accent-color:var(--link); cursor:pointer; }
+  ul.servers-only li.serverless { display:none; }
+  ul { list-style:none; margin:0; padding:0; display:grid; gap:10px; }
+  li { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:14px 16px; display:flex; align-items:center; gap:12px; }
+  .dot { width:10px; height:10px; border-radius:50%; flex:none; background:var(--none); }
+  .up .dot { background:var(--up); box-shadow:0 0 0 3px color-mix(in srgb, var(--up) 25%, transparent); }
+  .down .dot { background:var(--down); }
+  .info { flex:1; min-width:0; }
+  .name { font-weight:600; }
+  .name a { color:var(--link); text-decoration:none; }
+  .name a:hover { text-decoration:underline; }
+  .desc { color:var(--muted); font-size:13px; }
+  .gh { font-size:13px; color:var(--link); text-decoration:none; white-space:nowrap; }
+  .gh:hover { text-decoration:underline; }
+  .status { min-width:76px; text-align:right; font-size:13px; color:var(--muted); white-space:nowrap; }
+  .up .status { color:var(--up); }
+  .down .status { color:var(--down); }
+</style>
+</head>
+<body>
+<main>
+  <h1>My Projects</h1>
+  <p class="sub">Server status refreshes every 5 seconds. <span id="checked"></span></p>
+  <label class="toggle"><input type="checkbox" id="hideServerless"> Hide projects without a server</label>
+  <ul id="list"></ul>
+</main>
+<script>
+  // url: where the link goes. server: true if the url is a local server to check.
+  // repo: the GitHub repo name (leave out if the project is not on GitHub).
+  const GITHUB = "https://github.com/Josht114/";
+  const projects = [
+    { name: "grapplewiki", url: "http://localhost:8417", server: true, repo: "grapplewiki", desc: "BJJ technique wiki (node server.js)" },
+    { name: "Sarivalto",   url: "http://localhost:8765", server: true, repo: "sarivalto", desc: "Game (python tools/serve.py)" },
+    { name: "planner",     url: "http://localhost:5178", server: true, repo: "Jplanner", desc: "Jplanner (python server.py)" },
+    { name: "TheRig",      url: "http://localhost:8642", server: true, repo: "TheRig", desc: "Static site (python -m http.server)" },
+    { name: "ADCCwiki",    url: "http://localhost:8650", server: true, repo: "ADCCwiki", desc: "ADCC brackets 1998-2026 (serves site/)" },
+    { name: "electron-compscore", url: "electron-compscore/", server: false, repo: "ElectronCompScore", desc: "Desktop app: run npm start in its folder" },
+    { name: "CompScoreApp", url: "CompScoreApp/", server: false, repo: "CompScoreApp", desc: "Visual Studio solution" },
+    { name: "Dicez",        url: "Dicez/", server: false, repo: "dicez", desc: "Unity dice games: open DiceGameProject in Unity" },
+    { name: "4chanJ",       url: "4chanJ/", server: false, repo: "4chanJ", desc: "Chrome extension: load unpacked from chrome://extensions" },
+    { name: "OfficeSupply", url: "OfficeSupply/", server: false, repo: "OfficeSupply", desc: "Unity game: open the folder in Unity Hub" },
+    { name: "RobynRobin", url: "RobynRobin/", server: false, repo: "RobynRobin", desc: "Unity game: open the folder in Unity Hub" },
+    { name: "TWBBthe Game", url: "TWBBthe%20Game/", server: false, repo: "TWBBtheGame", desc: "Unity oil-empire story game: open the folder in Unity Hub" },
+    { name: "slovercooked", url: "slovercooked/", server: false, repo: "slowvercooked", desc: "Unity sloth restaurant game: open the folder in Unity Hub" },
+    { name: "monitorLizard", url: "monitorLizard/", server: false, desc: "Monitor switching scripts (ToggleMonitors.bat)" },
+  ];
+
+  const list = document.getElementById("list");
+  const rows = projects.map(p => {
+    const li = document.createElement("li");
+    if (!p.server) li.className = "serverless";
+    li.innerHTML = `<span class="dot"></span>
+      <div class="info"><div class="name"><a href="${p.url}" target="_blank" rel="noopener">${p.name}</a></div>
+      <div class="desc">${p.desc}${p.server ? " · " + p.url.replace("http://", "") : ""}</div></div>
+      ${p.repo ? `<a class="gh" href="${GITHUB}${p.repo}" target="_blank" rel="noopener" aria-label="${p.name} on GitHub">GitHub</a>` : ""}
+      <span class="status">${p.server ? "checking…" : "no server"}</span>`;
+    list.appendChild(li);
+    return { p, li, status: li.querySelector(".status") };
+  });
+
+  // Remember the toggle in this browser (storage can be unavailable, so ignore errors).
+  const toggle = document.getElementById("hideServerless");
+  try { toggle.checked = localStorage.getItem("hideServerless") === "1"; } catch {}
+  const applyToggle = () => list.classList.toggle("servers-only", toggle.checked);
+  toggle.addEventListener("change", () => {
+    applyToggle();
+    try { localStorage.setItem("hideServerless", toggle.checked ? "1" : "0"); } catch {}
+  });
+  applyToggle();
+
+  async function isUp(url) {
+    try {
+      // no-cors: we can't read the response, but it only resolves if the server answered.
+      await fetch(url, { mode: "no-cors", cache: "no-store", signal: AbortSignal.timeout(2000) });
+      return true;
+    } catch { return false; }
+  }
+
+  async function check() {
+    await Promise.all(rows.filter(r => r.p.server).map(async r => {
+      const up = await isUp(r.p.url);
+      r.li.classList.toggle("up", up);
+      r.li.classList.toggle("down", !up);
+      r.status.textContent = up ? "running" : "not running";
+    }));
+    document.getElementById("checked").textContent = "Last checked " + new Date().toLocaleTimeString() + ".";
+  }
+  check();
+  setInterval(check, 5000);
+</script>
+</body>
+</html>
