@@ -37,30 +37,44 @@
 <body>
 <main>
   <h1>My Projects</h1>
-  <p class="sub">Server status refreshes every 5 seconds. <span id="checked"></span></p>
+  <p class="sub">Run update-and-run.bat to start the servers. Status refreshes every 5 seconds. <span id="checked"></span></p>
   <label class="toggle"><input type="checkbox" id="hideServerless"> Hide projects without a server</label>
   <ul id="list"></ul>
 </main>
+<!--
+  The one list of projects. update-and-run.bat and commit-and-push.bat read it too, so add a project here only.
+    name         shown on the page and in the scripts
+    folders      folder names it may have; the first one found on this machine is used
+    repo         GitHub repo name (leave out if it is not on GitHub)
+    port, run    its server and the command that starts it (leave out if it has none)
+    serverFiles  a running server is restarted when an update changes one of these
+  A project that is not on this machine is fine: the scripts say so and carry on.
+-->
+<script type="application/json" id="project-data">
+[
+  { "name": "grapplewiki", "folders": ["grapplewiki"], "repo": "grapplewiki", "port": 8417, "run": "node server.js", "serverFiles": ["server.js", "pagefile.js", "package.json", "package-lock.json"], "desc": "BJJ technique wiki" },
+  { "name": "Sarivalto", "folders": ["Sarivalto"], "repo": "sarivalto", "port": 8765, "run": "python tools/serve.py 8765", "serverFiles": ["tools/serve.py"], "desc": "Game" },
+  { "name": "planner", "folders": ["planner", "Jplanner"], "repo": "Jplanner", "port": 5178, "run": "python server.py 5178", "serverFiles": ["server.py"], "desc": "Jplanner" },
+  { "name": "TheRig", "folders": ["TheRig"], "repo": "TheRig", "port": 8642, "run": "python -m http.server 8642", "desc": "3D oil rig explorer" },
+  { "name": "ADCCwiki", "folders": ["ADCCwiki"], "repo": "ADCCwiki", "port": 8650, "run": "python -m http.server 8650 --bind 127.0.0.1 --directory site", "desc": "ADCC brackets 1998-2026" },
+  { "name": "electron-compscore", "folders": ["electron-compscore", "ElectronCompScore"], "repo": "ElectronCompScore", "desc": "Desktop app: run npm start in its folder" },
+  { "name": "CompScoreApp", "folders": ["CompScoreApp"], "repo": "CompScoreApp", "desc": "Visual Studio solution" },
+  { "name": "Dicez", "folders": ["Dicez"], "repo": "dicez", "desc": "Unity dice games: open DiceGameProject in Unity" },
+  { "name": "4chanJ", "folders": ["4chanJ"], "repo": "4chanJ", "desc": "Chrome extension: load unpacked from chrome://extensions" },
+  { "name": "OfficeSupply", "folders": ["OfficeSupply"], "repo": "OfficeSupply", "desc": "Unity game: open the folder in Unity Hub" },
+  { "name": "RobynRobin", "folders": ["RobynRobin"], "repo": "RobynRobin", "desc": "Unity game: open the folder in Unity Hub" },
+  { "name": "TWBBthe Game", "folders": ["TWBBthe Game", "TWBBtheGame"], "repo": "TWBBtheGame", "desc": "Unity oil-empire story game: open the folder in Unity Hub" },
+  { "name": "slovercooked", "folders": ["slovercooked", "slowvercooked"], "repo": "slowvercooked", "desc": "Unity sloth restaurant game: open the folder in Unity Hub" },
+  { "name": "monitorLizard", "folders": ["monitorLizard"], "desc": "Monitor switching scripts (ToggleMonitors.bat)" }
+]
+</script>
 <script>
-  // url: where the link goes. server: true if the url is a local server to check.
-  // repo: the GitHub repo name (leave out if the project is not on GitHub).
   const GITHUB = "https://github.com/Josht114/";
-  const projects = [
-    { name: "grapplewiki", url: "http://localhost:8417", server: true, repo: "grapplewiki", desc: "BJJ technique wiki (node server.js)" },
-    { name: "Sarivalto",   url: "http://localhost:8765", server: true, repo: "sarivalto", desc: "Game (python tools/serve.py)" },
-    { name: "planner",     url: "http://localhost:5178", server: true, repo: "Jplanner", desc: "Jplanner (python server.py)" },
-    { name: "TheRig",      url: "http://localhost:8642", server: true, repo: "TheRig", desc: "Static site (python -m http.server)" },
-    { name: "ADCCwiki",    url: "http://localhost:8650", server: true, repo: "ADCCwiki", desc: "ADCC brackets 1998-2026 (serves site/)" },
-    { name: "electron-compscore", url: "electron-compscore/", server: false, repo: "ElectronCompScore", desc: "Desktop app: run npm start in its folder" },
-    { name: "CompScoreApp", url: "CompScoreApp/", server: false, repo: "CompScoreApp", desc: "Visual Studio solution" },
-    { name: "Dicez",        url: "Dicez/", server: false, repo: "dicez", desc: "Unity dice games: open DiceGameProject in Unity" },
-    { name: "4chanJ",       url: "4chanJ/", server: false, repo: "4chanJ", desc: "Chrome extension: load unpacked from chrome://extensions" },
-    { name: "OfficeSupply", url: "OfficeSupply/", server: false, repo: "OfficeSupply", desc: "Unity game: open the folder in Unity Hub" },
-    { name: "RobynRobin", url: "RobynRobin/", server: false, repo: "RobynRobin", desc: "Unity game: open the folder in Unity Hub" },
-    { name: "TWBBthe Game", url: "TWBBthe%20Game/", server: false, repo: "TWBBtheGame", desc: "Unity oil-empire story game: open the folder in Unity Hub" },
-    { name: "slovercooked", url: "slovercooked/", server: false, repo: "slowvercooked", desc: "Unity sloth restaurant game: open the folder in Unity Hub" },
-    { name: "monitorLizard", url: "monitorLizard/", server: false, desc: "Monitor switching scripts (ToggleMonitors.bat)" },
-  ];
+  const projects = JSON.parse(document.getElementById("project-data").textContent).map(p => ({
+    ...p,
+    server: !!p.port,
+    url: p.port ? "http://localhost:" + p.port : encodeURI(p.folders[0]) + "/",
+  }));
 
   const list = document.getElementById("list");
   const rows = projects.map(p => {
